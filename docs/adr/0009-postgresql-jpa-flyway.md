@@ -86,10 +86,12 @@ schema owned by **Flyway** SQL migrations. Hot paths use native SQL. The rules b
 
 ### 5. Transactions replace the ADR-0005 compensations
 - Use-case methods in `service/` are `@Transactional`; read paths use `@Transactional(readOnly = true)`.
-- Seat reservation stays a single guarded statement, now inside the transaction:
-  `UPDATE rooms SET member_count = member_count + 1 WHERE id = ? AND is_active AND (max_participants <= 0 OR member_count < max_participants) RETURNING member_count`.
-  The CHECK constraint on `rooms` is the backstop. A failed member insert rolls the seat back with the transaction;
-  there is no release step.
+- Join inserts the member first (`ON CONFLICT DO NOTHING`), then takes the seat with one guarded statement in the
+  same transaction:
+  `UPDATE rooms SET member_count = member_count + 1 WHERE id = ? AND is_active AND (max_participants <= 0 OR member_count < max_participants)`.
+  If either statement changes no row, the service throws and the transaction rolls back before `COMMIT`; there is
+  no release step. The CHECK constraint on `rooms` is the backstop. Insert first lets the unique key tell
+  `ALREADY_PARTICIPANT` from `ROOM_FULL` (`data-model.md` §3.1).
 - Each compensation listed in "Context" becomes one transaction. The DM request-message claim, owner transfer and
   invitation accept no longer revert by hand.
 - `RoomMembershipIT` (20 threads into capacity 10 gives exactly 10), `RoomOwnershipIT` and the concurrent

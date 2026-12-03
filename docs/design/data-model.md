@@ -210,22 +210,36 @@ These rules are unchanged from the Mongo model unless stated; only the mechanism
 ### 3.1 Membership and capacity (replaces the ADR-0005 flows)
 ```
 join:   BEGIN
-        UPDATE rooms SET member_count = member_count + 1, updated_at = now
-          WHERE id = ? AND is_active AND (max_participants <= 0 OR member_count < max_participants)
-          RETURNING member_count                        -- 0 rows: 404 deleted or 409 ROOM_FULL
-        INSERT INTO room_members ... ON CONFLICT DO NOTHING   -- 0 rows: ROLLBACK, 409 ALREADY_PARTICIPANT
+        INSERT INTO room_members (room_id, user_id, role, joined_at, last_read_at)
+          VALUES (:room, :user, 'MEMBER', :now, :now)
+          ON CONFLICT (room_id, user_id) DO NOTHING              -- 0 rows: ROLLBACK, 409 ALREADY_PARTICIPANT
+        UPDATE rooms SET member_count = member_count + 1, updated_at = :now
+          WHERE id = :room AND is_active AND (max_participants <= 0 OR member_count < max_participants)
+                                                                 -- 0 rows: ROLLBACK, 404 if the room is missing
+                                                                 -- or inactive, else 409 ROOM_FULL
         COMMIT, then publish events (AFTER_COMMIT)
 leave:  BEGIN; DELETE FROM room_members ... (0 rows: not a member); UPDATE rooms SET member_count = member_count - 1; COMMIT
 edit:   UPDATE rooms SET ..., max_participants = :new WHERE id = ? AND (:new <= 0 OR member_count <= :new)
 ```
-- No compensation step and no counter drift after a crash: the seat and the row commit together.
-- A duplicate join no longer holds a seat, so a full room answers `ALREADY_PARTICIPANT` correctly for a member.
+- "ROLLBACK" means inside the transaction, before `COMMIT`: the service throws an unchecked exception from its
+  `@Transactional` method and Spring rolls back. Nothing a failed join wrote is ever committed.
+- Insert first, then take the seat. The unique key decides duplicates: a second join by the same user waits on the
+  first one's uncommitted row, then sees the conflict and answers `ALREADY_PARTICIPANT`, never `ROOM_FULL`. A member
+  who joins a full room again also gets `ALREADY_PARTICIPANT`. Seat first would answer `ROOM_FULL` in both cases.
+- A seat update that matches no row rolls the member insert back, so no row exists without a seat. To pick 404 or
+  409, the service reads `is_active` of the room before it throws (the transaction is still usable: no error
+  happened).
+- Any SQL error (the `rooms_member_count_ck` backstop, an FK violation) aborts the transaction, and a crash or a lost
+  connection before `COMMIT` rolls it back on the server. No compensation step, no counter drift.
+- Lock order: the insert's FK check takes `FOR KEY SHARE` on the room row and the seat update takes
+  `FOR NO KEY UPDATE`; these do not conflict, so a join never blocks itself. `FOR KEY SHARE` does conflict with
+  `FOR UPDATE`, so a join waits for an owner leave that holds the room row (below).
 - Invitation accept and DM accept: in one transaction, the guarded `PENDING -> ACCEPTED` update, the seat
   reservation and the member insert; any failure rolls back, so the request stays `PENDING` (AC-009-2 scenario
   "Seat reservation fails" keeps its observable result).
 - Owner leave (AC-009-24): in one transaction, lock the **room row** first (`SELECT ... FROM rooms WHERE id = ? FOR UPDATE`),
   then read the members. Locking member rows would not block a concurrent join's insert; the room row does, because
-  the join's seat `UPDATE` and the message `seq` allocation take the same row, so every membership change in a room
+  the join's insert (its FK check) and the message `seq` allocation take the same row, so every membership change in a room
   runs one at a time. Then pick the earliest `joined_at` ADMIN, else the earliest MEMBER (tie-break `user_id`), delete the leaving owner's row first,
   then promote (this order keeps `room_members_one_owner_uk` satisfied), and release the seat. A sole member
   deletes the room. The 5-retry loop and the revert step go away.
