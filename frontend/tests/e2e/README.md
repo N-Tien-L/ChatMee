@@ -9,7 +9,7 @@ Use a dedicated checkout without any frontend/backend .env files. The launcher c
 filenames only and refuses to start if it finds one (except *.example). Never copy real
 OAuth credentials, browser storage or production service URLs into this checkout.
 
-Required: JDK 17+, a supported Node LTS (22 or 24 recommended), npm, and a running local
+Required: JDK 25, a supported Node LTS (22 or 24 recommended), npm, and a running local
 Docker engine with permission to pull the existing mongo:7 and redis:7 images.
 The Node version must also satisfy the repository's other frontend dependencies.
 
@@ -181,7 +181,7 @@ See the ticket handoff for actual run results; coverage descriptions are not pas
 ## CM-098 CI and local parity
 
 `.github/workflows/e2e-ci.yml` is a separate read-only (`contents: read`) job on
-Ubuntu 24.04 (supported by the pinned Playwright runtime) with JDK 17, Node 22 and one Chromium worker. Existing backend/frontend CI
+Ubuntu 24.04 (supported by the pinned Playwright runtime) with JDK 25, Node 22 and one Chromium worker. Existing backend/frontend CI
 workflows are unchanged. Checkout does not persist Git credentials. No deployment,
 production service target, real OAuth secret or paid testing service is used.
 

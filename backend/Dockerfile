@@ -1,5 +1,5 @@
 # Build stage
-FROM maven:3.9-eclipse-temurin-17 AS builder
+FROM maven:3.9-eclipse-temurin-25 AS builder
 WORKDIR /app
 COPY pom.xml ./
 RUN mvn -B -q -DskipTests dependency:go-offline
@@ -7,13 +7,13 @@ COPY src ./src
 RUN mvn -B -DskipTests clean package
 
 # Extract stage
-FROM eclipse-temurin:17-jre-alpine AS extractor
+FROM eclipse-temurin:25-jre-alpine AS extractor
 WORKDIR /builder
 COPY --from=builder /app/target/*.jar app.jar
 RUN java -Djarmode=tools -jar app.jar extract --layers --launcher
 
 # Runtime stage
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S app && adduser -S app -G app
 
 ENV SPRING_PROFILES_ACTIVE=prod

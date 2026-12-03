@@ -3,6 +3,8 @@
 Dedicated major-upgrade ticket (AGENTS.md section 7, decision D5 in `docs/plan/ORCHESTRATION.md`).
 Goal: no behaviour change. Java stays 17 (pom `java.version`, Dockerfile `eclipse-temurin:17`).
 
+> **Later change:** CM-122 (`openspec/changes/upgrade-backend-jdk/`) moved the backend from Java 17 to JDK 25. The Java 17 lines below record the state at the time of CM-052a.
+
 ## Versions
 
 | Component | Before | After |

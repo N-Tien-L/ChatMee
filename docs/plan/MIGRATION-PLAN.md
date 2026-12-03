@@ -35,7 +35,7 @@ Two choices made only to ship for free no longer fit:
 - Data access: **Spring Data JPA (Hibernate) with Flyway SQL migrations**. Native SQL on hot paths.
 
 **Constraints:**
-- The backend stays Java 17 / Spring Boot 4.1. Redis stays (presence, rate limit, ws-token).
+- The backend runs Java 25 (CM-122) / Spring Boot 4.1. Redis stays (presence, rate limit, ws-token).
 - The REST, STOMP and cursor contracts stay unchanged for the client. The cursor is opaque, so its internals may change.
 - Next free ids: **CM-121, SPEC-016, ADR-0009**. CM-120 is taken by commit `5015bdf`.
 - Per the re-architecture walkthrough, the owner drafts the ADRs and the data model first, and Claude reviews them as a senior architect.
