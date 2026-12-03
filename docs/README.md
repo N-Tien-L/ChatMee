@@ -1,7 +1,29 @@
 # ChatMee docs
 
-Source of truth order (AGENTS.md §1): **specs > design > ADRs > plan**. When code and an Approved spec disagree, the spec wins; if the spec
+Source of truth order (AGENTS.md §1): **`openspec/specs/` > design > ADRs > plan**. When code and a main spec disagree, the spec wins; if the spec
 looks wrong, stop and ask the owner.
+
+**Since 2026-12-03 requirements live in OpenSpec** (`openspec/`, see `openspec/README.md`). The `specs/SPEC-*.md` files below are frozen
+history: each Approved spec was converted 1:1 into a capability under `openspec/specs/` with its AC ids kept. New work starts as an
+`openspec/changes/<change>/` proposal, not a new SPEC file. SPEC-010 (Draft) was not converted.
+
+| Legacy spec | OpenSpec capability |
+|---|---|
+| SPEC-001 | `auth` |
+| SPEC-002 | `chat-rooms` |
+| SPEC-003 | `direct-messages` |
+| SPEC-004 | `messaging-realtime` |
+| SPEC-005 | `presence-typing` |
+| SPEC-006 | `user-search` |
+| SPEC-007 | `rate-limiting` |
+| SPEC-008 | `core-chat-loop` (release criterion AC-008-12 stays in the legacy file) |
+| SPEC-009 | `membership-consent-safety` |
+| SPEC-010 | not converted (Draft) |
+| SPEC-011 | `session-privacy` |
+| SPEC-012 | `local-candidate-preview` |
+| SPEC-013 | `room-drafts` |
+| SPEC-014 | `contextual-reply` |
+| SPEC-015 | `message-reactions` |
 
 ## Start here
 - Implementing a v0 ticket: read `AGENTS.md`, then `plan/MVP_V0_PLAN.md#CM-xxx`, then the spec ACs and design sections the ticket names.
@@ -60,4 +82,5 @@ looks wrong, stop and ask the owner.
 ## Conventions
 - Docs, specs, ADRs and code are in English; audits written for the owner may be in Vietnamese.
 - Finding IDs are stable (UX-n, F-n, S-n, B-n, U-n, W-n, WS-An); decisions are D-nn in `plan/MVP_V0_PLAN.md`.
-- A spec AC line ends with `-> Implemented. Test: Class#method` or `-> Test: planned (CM-xxx)`.
+- Legacy specs: an AC line ends with `-> Implemented. Test: Class#method` or `-> Test: planned (CM-xxx)`.
+- OpenSpec: each requirement keeps its AC id in its name, and each scenario names its tests (`Tests: Class#method`).

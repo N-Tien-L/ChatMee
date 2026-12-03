@@ -1,0 +1,52 @@
+schema: spec-driven
+
+context: |
+  Language: English
+  All artifacts must be written in English.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Project: ChatMee, a real-time chat app (owner: @N-Tien-L). Read AGENTS.md first;
+  its module boundaries, conventions and forbidden actions apply to every change.
+  Stack today: backend Java 17, Spring Boot 4.1, Spring Security 7 (OAuth2 login,
+  session cookie), STOMP over WebSocket, MongoDB, Redis (presence, rate limit,
+  ws-token). Frontend Next.js 16, React 19, strict TypeScript, Tailwind 4,
+  shadcn/ui, Zustand, @stomp/stompjs. A migration to PostgreSQL (JPA + Flyway)
+  and a Vite + TanStack SPA is being planned (docs/plan/MIGRATION-PLAN.md).
+
+  Sources of truth:
+  - openspec/specs/: current requirements (converted 1:1 from docs/specs/ on
+    2026-12-03; each legacy AC id such as AC-015-2 is kept in its requirement).
+  - openspec/changes/: proposed changes; a change replaces the old SPEC draft
+    plus CM ticket.
+  - docs/adr/: architecture decisions (OpenSpec has no ADR log; keep writing ADRs
+    there and link them from design.md).
+  - docs/design/: technical design reference (data model, WS protocol, errors).
+  - docs/specs/: frozen history; SPEC-010 (Draft) still lives only there.
+
+rules:
+  proposal:
+    - 'Put the ticket id in the title and the Why section, e.g. "CM-122", so commits keep the footer "Refs: CM-xxx".'
+    - 'State what is out of scope.'
+    - 'Link the ADRs, legacy SPEC ids and docs/design files the change depends on.'
+    - 'Never reuse an id; take the next free CM / ADR number from git history.'
+  specs:
+    - 'New requirements get an id "AC-<capability-abbrev>-<n>" in the requirement name; never renumber existing AC ids.'
+    - 'Each new or MODIFIED scenario names the test(s) that prove it, in the form "Tests: `Class#method_condition_expectedResult`". Do not add test names to untouched baseline scenarios.'
+    - 'A MODIFIED requirement copies the whole existing block from openspec/specs/ before editing it.'
+  design:
+    - 'A choice that is architectural (data store, framework, protocol, auth) needs an ADR in docs/adr/; design.md links it instead of repeating it.'
+    - 'Changes to the data model, STOMP destinations or authorization update docs/design/* in the same change.'
+  tasks:
+    - 'Each task is one reviewable step; name the files it touches.'
+    - 'For bugs, the first task is a failing reproduction test.'
+    - 'The last task runs both done gates - backend "./mvnw verify"; frontend "npm run lint && npx tsc --noEmit && npm test && npm run build" - and records the result.'
+
+operations:
+  apply:
+    guidance:
+      - 'Work on branch feat/CM-xxx-short-name (fix/ for bugs) inside your own worktree; never commit to main or develop. Push that branch and open the PR into develop only after a fresh-session review returned PASS; merge only with the owner''s explicit permission.'
+      - 'Do not add classes, APIs or dependencies that the change does not name.'
+      - 'When all tasks are done and both done gates pass, stop and report. Do not review your own work; review happens in a fresh session (AGENTS.md section 5, step 6).'
+  archive:
+    guidance:
+      - 'Archive only after a fresh-session review returned PASS, the change is merged to develop, and both done gates passed.'
