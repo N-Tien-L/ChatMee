@@ -129,7 +129,7 @@ npm run lint && npx tsc --noEmit && npm test && npm run build
 
 ### Prerequisites
 
-- Java 17
+- Java 25
 - Node.js and npm
 - Docker (for MongoDB and Redis)
 - An OAuth2 client for Google or GitHub
@@ -184,7 +184,7 @@ Commits follow Conventional Commits with a `Refs: CM-xxx` footer.
 
 ```text
 .
-├── backend/                 # Spring Boot 4.1 API (Java 17)
+├── backend/                 # Spring Boot 4.1 API (Java 25)
 │   └── src/main/java/com/lnt/chatmee/
 │       ├── config/          # Spring configuration (security, WebSocket, Redis, Mongo, OpenAPI)
 │       ├── controller/      # Controllers

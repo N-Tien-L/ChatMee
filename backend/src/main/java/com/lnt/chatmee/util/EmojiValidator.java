@@ -6,9 +6,9 @@ import java.nio.charset.StandardCharsets;
  * Accepts exactly one emoji (SPEC-015 AC-015-3): one grapheme cluster of at most 32 UTF-8 bytes built only from
  * emoji symbols, ZWJ, VS16, skin-tone modifiers, regional indicators, keycap components and tag characters.
  *
- * <p>The cluster is checked against the emoji sequence grammar rather than {@code BreakIterator}: on the JDK 17
- * production runtime {@code BreakIterator} splits ZWJ sequences (for example a family emoji) into several
- * clusters, while the grammar accepts them as one and still rejects two emoji side by side.
+ * <p>The cluster is checked against the emoji sequence grammar rather than {@code BreakIterator}: this was written
+ * when the runtime was JDK 17, whose {@code BreakIterator} splits ZWJ sequences (for example a family emoji) into
+ * several clusters, while the grammar accepts them as one and still rejects two emoji side by side.
  */
 public final class EmojiValidator {
 
@@ -20,7 +20,7 @@ public final class EmojiValidator {
     private static final int BLACK_FLAG = 0x1F3F4;
     private static final int TAG_CANCEL = 0xE007F;
 
-    /** Explicit emoji symbol ranges (JDK 17 has no {@code \p{IsEmoji}}). */
+    /** Explicit emoji symbol ranges (written for JDK 17, which has no {@code \p{IsEmoji}}). */
     private static final int[][] SYMBOL_RANGES = {
         {0x00A9, 0x00A9}, {0x00AE, 0x00AE}, {0x203C, 0x203C}, {0x2049, 0x2049}, {0x2122, 0x2122},
         {0x2139, 0x2139}, {0x2194, 0x2199}, {0x21A9, 0x21AA}, {0x231A, 0x231B}, {0x2328, 0x2328},

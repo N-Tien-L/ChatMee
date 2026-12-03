@@ -4,7 +4,7 @@ Shared instructions for AI coding agents working in this repository. Read this f
 
 ## 1. Project Overview
 ChatMee is a real-time chat application, consisting of:
-- `backend/`: Java 17, Spring Boot 4.1, Spring Security 7 (OAuth2 login, session cookie), STOMP over WebSocket, MongoDB (Spring Data), Redis (presence, rate limit, pub/sub between instances).
+- `backend/`: Java 25, Spring Boot 4.1, Spring Security 7 (OAuth2 login, session cookie), STOMP over WebSocket, MongoDB (Spring Data), Redis (presence, rate limit, pub/sub between instances).
 - `frontend/`: Next.js 16 (App Router), React 19, strict TypeScript, Tailwind 4, shadcn/ui, Zustand, @stomp/stompjs.
 - Deployment: backend runs via Docker on Render; frontend on Vercel (using rewrites as reverse proxy for `/api`, `/oauth2`, `/login`, `/logout`).
 

@@ -7,7 +7,7 @@ context: |
 
   Project: ChatMee, a real-time chat app (owner: @N-Tien-L). Read AGENTS.md first;
   its module boundaries, conventions and forbidden actions apply to every change.
-  Stack today: backend Java 17, Spring Boot 4.1, Spring Security 7 (OAuth2 login,
+  Stack today: backend Java 25, Spring Boot 4.1, Spring Security 7 (OAuth2 login,
   session cookie), STOMP over WebSocket, MongoDB, Redis (presence, rate limit,
   ws-token). Frontend Next.js 16, React 19, strict TypeScript, Tailwind 4,
   shadcn/ui, Zustand, @stomp/stompjs. A migration to PostgreSQL (JPA + Flyway)

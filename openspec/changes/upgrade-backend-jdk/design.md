@@ -33,6 +33,20 @@
 | Support window | Shorter | Longer |
 | Risk | Lowest; same JDK the team uses today | Must confirm support in Spring Boot 4.1, Lombok (1.18.40+), JaCoCo 0.8.16, Byte Buddy, and the `maven:3.9-eclipse-temurin-25` / `eclipse-temurin:25-jre-alpine` images |
 
+Compatibility check (task 1.1, 2026-12-03). The parent POM is now Spring Boot **4.2.0** (a Dependabot bump after this design was written; it is not part of this change). Versions come from `./mvnw help:effective-pom`.
+
+| Item | Version in build | JDK 25 support | Source |
+|---|---|---|---|
+| Spring Boot | 4.2.0 | Java 17 baseline, compatible up to and including Java 25 | [Boot 4.1 system requirements](https://docs.spring.io/spring-boot/4.1/system-requirements.html), [4.2](https://docs.spring.io/spring-boot/4.2/system-requirements.html) |
+| Lombok | 1.18.48 (Boot-managed) | Added in 1.18.40 ("PLATFORM: JDK25 support added", #3859) | [projectlombok/lombok#3859](https://github.com/projectlombok/lombok/issues/3859) |
+| JaCoCo | 0.8.16 (pinned) | Official Java 25 support since 0.8.14 (#1950) | [JaCoCo change history](https://www.jacoco.org/jacoco/trunk/doc/changes.html) |
+| Byte Buddy / Mockito | 1.18.17 / 5.24.0 (Boot-managed) | Java 25 since Byte Buddy 1.17.5 (ASM 9.8) | [Byte Buddy release notes](https://sources.debian.org/src/byte-buddy/1.18.4-1/release-notes.md) |
+| maven-compiler / surefire / failsafe | 3.16.0 / 3.6.1 / 3.6.1 | `--release 25` handled by the JDK's javac | local `docker build` (task 2.2) |
+| `maven:3.9-eclipse-temurin-25` | image | exists on Docker Hub | `docker manifest inspect` |
+| `eclipse-temurin:25-jre-alpine` | image | exists on Docker Hub | `docker manifest inspect` |
+
+No Spotless, Error Prone or other javac plugin is configured in `backend/pom.xml`.
+
 Decision (owner, 2026-12-03): **JDK 25**, because the virtual-thread pinning fix matters once JDBC arrives. If a compatibility check in task 1.1 fails and cannot be fixed by a patch-level bump, stop and ask the owner before falling back to 21.
 
 ### D-2 Upgrade before the migration

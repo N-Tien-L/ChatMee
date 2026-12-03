@@ -3,7 +3,7 @@
 ## Local Development
 
 Use the `local` Spring profile to run against MongoDB and Redis on your machine.
-Prerequisites: JDK 17 (`JAVA_HOME` configured), Docker Desktop running with Linux
+Prerequisites: JDK 25 (`JAVA_HOME` configured), Docker Desktop running with Linux
 containers, and Node.js/npm if you also run the frontend. Maven is provided by the wrapper.
 
 ### 1. Start MongoDB and Redis
