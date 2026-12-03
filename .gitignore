@@ -17,3 +17,7 @@
 !.env.*.example
 
 /.local-preview/
+
+# Benchmark raw output stays local; only the harness and summary reports are committed
+bench/**/results/*
+!bench/**/results/summary*.md

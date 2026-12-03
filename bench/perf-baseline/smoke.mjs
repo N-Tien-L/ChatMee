@@ -1,0 +1,18 @@
+import { login, api, wsToken, Stomp, hex8, sleep } from './lib.mjs';
+const salt = hex8(Date.now() % 0xffffffff);
+const a = await login(salt + hex8(1));
+const b = await login(salt + hex8(2));
+console.log('login ok', a.userId, b.userId, Math.round(a.loginMs) + 'ms');
+const room = await api(a, 'POST', '/api/v1/rooms', { roomType: 'PUBLIC', roomName: 'bench-smoke-' + salt, maxUsers: 100 });
+console.log('create room', room.status, JSON.stringify(room.body).slice(0, 200));
+const roomId = room.body?.data?.id;
+console.log('join', (await api(b, 'POST', `/api/v1/rooms/${roomId}/members/me`)).status);
+const sa = new Stomp(), sb = new Stomp();
+console.log('connected ms', await sa.connect(await wsToken(a), a.jar.header()), await sb.connect(await wsToken(b), b.jar.header()));
+sb.subscribe(`/topic/rooms/${roomId}`, (f) => console.log('B got', f.body.slice(0, 300)));
+sa.subscribe(`/topic/rooms/${roomId}`, () => {});
+sa.subscribe('/user/queue/errors', (f) => console.log('A err', f.body));
+await sleep(500);
+sa.send('/app/chat.sendMessage', { roomId, content: 'hello', messageType: 'TEXT', tempId: 'smoke-1' });
+await sleep(1000);
+sa.disconnect(); sb.disconnect(); await sleep(200); process.exit(0);
