@@ -20,7 +20,7 @@
 
 ## 4. Re-baseline performance
 
-- [ ] 4.1 Re-run `bench/perf-baseline` series a, b and d on JDK `<N>`, and save the results next to `bench/perf-baseline/results/summary.md` as the new baseline. Verify: the new summary file exists and names the JDK version.
+- [x] 4.1 Re-run `bench/perf-baseline` series a, b and d on JDK `<N>`, and save the results next to `bench/perf-baseline/results/summary.md` as the new baseline. Verify: the new summary file exists and names the JDK version.
 
 ## 5. Update documentation
 
@@ -28,7 +28,7 @@
 
 ## 6. Done gates
 
-- [ ] 6.1 Run both done gates and record the results in the PR: backend `./mvnw verify`; frontend `npm run lint && npx tsc --noEmit && npm test && npm run build`. Verify: both pass.
+- [x] 6.1 Run both done gates and record the results in the PR: backend `./mvnw verify`; frontend `npm run lint && npx tsc --noEmit && npm test && npm run build`. Verify: both pass.
 
 ## Workflow follow-up
 
