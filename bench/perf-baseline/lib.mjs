@@ -11,7 +11,8 @@ export const WebSocket = require('ws');
 export const BASE = process.env.BENCH_BASE ?? 'http://127.0.0.1:8200';
 export const ORIGIN = 'http://127.0.0.1:3200';
 const OAUTH_CALLBACK_ORIGIN = 'http://127.0.0.1:3200';
-if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE)) throw new Error('bench refuses non-loopback targets');
+const LOOPBACK = /^http:\/\/127\.0\.0\.1:\d+$/;
+if (!LOOPBACK.test(BASE)) throw new Error('bench refuses non-loopback targets');
 
 export const now = () => performance.now();
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -52,6 +53,7 @@ export async function login(fixtureHex16, account = 'alice') {
   let res = await hop(`${BASE}/oauth2/authorization/github`);
   let loc = res.headers.get('location');
   if (res.status !== 302 || !loc) throw new Error(`authorize start failed: ${res.status}`);
+  if (!LOOPBACK.test(new URL(loc).origin)) throw new Error('bench refuses a non-loopback OAuth provider');
   res = await hop(`${loc}&account=${account}&fixture=${fixtureHex16}`);
   loc = res.headers.get('location');
   if (res.status !== 302 || !loc?.startsWith(OAUTH_CALLBACK_ORIGIN)) throw new Error(`provider failed: ${res.status}`);
@@ -59,7 +61,8 @@ export async function login(fixtureHex16, account = 'alice') {
   if (res.status !== 302) throw new Error(`callback failed: ${res.status}`);
   const me = await api({ jar }, 'GET', '/api/v1/auth/me');
   if (me.status !== 200) throw new Error(`/me failed: ${me.status}`);
-  const userId = me.body?.data?.id ?? me.body?.data?.userId ?? me.body?.id;
+  const userId = me.body?.data?.user?.id;
+  if (!userId) throw new Error('/me returned no data.user.id');
   return { jar, userId, loginMs: now() - t0 };
 }
 
