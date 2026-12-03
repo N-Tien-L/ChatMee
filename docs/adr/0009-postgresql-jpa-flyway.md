@@ -58,12 +58,18 @@ schema owned by **Flyway** SQL migrations. Hot paths use native SQL. The rules b
   call `merge`, which runs a SELECT first. Entities with assigned ids therefore implement `Persistable<UUID>`:
   - `isNew()` returns a `@Transient boolean isNew = true`;
   - `@PostPersist` and `@PostLoad` set it to `false`.
-- Join tables with natural keys (`room_members`, `user_blocks`, `message_reactions`) may use composite keys; the
+- Join tables with natural keys (`room_members`, `user_blocks`, `message_reactions`) use composite keys if the data model's OPEN-10 is accepted; the
   same `Persistable` rule applies if they are saved through `save`.
-- **Verify** (CM-124): where the v7 generator comes from. Candidates: Hibernate 7's
-  `@UuidGenerator(style = VERSION_7)` or PostgreSQL 18's built-in `uuidv7()` as a column default (both assign at
-  insert, so the "id before insert" property is lost and `Persistable` is not needed), a small in-house factory,
-  or a library. A new dependency needs a reason in the PR (AGENTS.md section 7).
+- **OPEN: source of the UUIDv7 values.**
+  - Question: what produces the v7 value at construction time?
+  - Options: (a) a small in-house factory (RFC 9562 layout: 48-bit Unix milliseconds, version and variant bits,
+    random bits from `SecureRandom`), about 20 lines with a unit test; (b) a library such as
+    `com.fasterxml.uuid:java-uuid-generator`; (c) Hibernate 7 `@UuidGenerator(style = VERSION_7)`; (d) PostgreSQL 18
+    `uuidv7()` as a column default.
+  - (c) and (d) assign the id at insert, not at construction. They void the rule above and make `Persistable`
+    unnecessary, so they are a different decision, not an implementation detail.
+  - Recommendation: (a). It keeps the id before insert and adds no dependency (AGENTS.md section 7). Its unit test
+    checks the version and variant bits and that ids from one millisecond later sort after earlier ones.
 - The API keeps ids as **opaque strings** (see the data model). Clients must not parse, compare by format or assume
   24-hex ObjectIds.
 
@@ -89,7 +95,8 @@ schema owned by **Flyway** SQL migrations. Hot paths use native SQL. The rules b
 - `RoomMembershipIT` (20 threads into capacity 10 gives exactly 10), `RoomOwnershipIT` and the concurrent
   clientMessageId test stay as the proof.
 - Isolation stays at the PostgreSQL default, READ COMMITTED. Races are closed by guarded updates, row locks
-  (`SELECT ... FOR UPDATE` where a read decides a write, for example owner transfer) and unique constraints, not by
+  (`SELECT ... FOR UPDATE` on the **room row** where a read decides a write, for example owner transfer: locking
+  member rows would not block a concurrent join's insert, while the room row is also taken by the join's seat update) and unique constraints, not by
   SERIALIZABLE retries.
 
 ### 6. Side effects run after commit
@@ -160,7 +167,8 @@ schema owned by **Flyway** SQL migrations. Hot paths use native SQL. The rules b
   - The unused Mongo-era fields listed in the data model mapping are dropped.
 - Follow-up tasks:
   - On acceptance: mark ADR-0001 and ADR-0005 `Superseded by ADR-0009` (not done in this draft).
-  - Verify the Boot 4.2 starter names, the UUIDv7 source and the `validate` type checks (foundation ticket).
+  - Owner picks the UUIDv7 source (OPEN in §3) and the data model's OPEN-1..10.
+  - Verify the Boot 4.2 starter names and the `validate` type checks (foundation ticket).
   - Write the `migrate-to-postgres` OpenSpec change with the MODIFIED deltas listed at the end of
     `docs/design/data-model.md`.
   - Update `AGENTS.md` (stack, commands), `docs/README.md` and `docs/design/websocket-protocol.md` (instance and

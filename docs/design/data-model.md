@@ -13,7 +13,7 @@ changes with it.
 
 ## 1. Conventions
 - **Ids:** `uuid` primary keys holding UUIDv7, assigned by the application when the entity is built (ADR-0009 §3).
-  No database default. Join tables use composite natural keys.
+  No database default. Join tables use composite natural keys (OPEN-10).
 - **Time:** `timestamptz`, written as `Instant` truncated to microseconds (ADR-0009 §4).
 - **Enums:** `text` plus a CHECK listing the allowed values (OPEN-4). Java maps them with `@Enumerated(STRING)`.
 - **Names:** tables plural snake_case; constraints `<table>_<what>_{pk,fk,uk,ck}`, indexes `<table>_<what>_idx`.
@@ -62,7 +62,7 @@ changes with it.
 | `is_active` | boolean | no | soft-delete flag |
 | `deleted_at` | timestamptz | yes | set exactly when `is_active = false` |
 | `created_at` | timestamptz | no | |
-| `updated_at` | timestamptz | no | membership and settings changes; replaces the Mongo `lastActivity` (`LocalDateTime`) and feeds the response field `lastActivity` (OPEN-7) |
+| `updated_at` | timestamptz | no | membership and settings changes; replaces the Mongo `lastActivity` (`LocalDateTime`) and feeds the response field `ChatRoomResponse.updatedAt` (OPEN-7) |
 | `last_activity_at` | timestamptz | no | last non-SYSTEM message time; starts at `created_at`, so the Mongo "missing means createdAt" fallback is gone |
 | `last_message_id` | uuid | yes | last non-SYSTEM message (OPEN-1) |
 | `last_message_seq` | bigint | no | per-room sequence allocator, default 0 (OPEN-2) |
@@ -93,7 +93,7 @@ Indexes:
 | `last_read_at` | timestamptz | no | read marker; a new member gets `now` |
 | `hidden_at` | timestamptz | yes | DM hidden by this member (AC-009-21) |
 
-- PK (`room_id`, `user_id`): a user is a member at most once per room. Join inserts use
+- PK (`room_id`, `user_id`) (OPEN-10): a user is a member at most once per room. Join inserts use
   `ON CONFLICT DO NOTHING`; zero rows means `ALREADY_PARTICIPANT` (409).
 - `room_members_user_idx` (`user_id`, `room_id`): "my rooms" and the per-frame membership check.
 - `room_members_one_owner_uk` UNIQUE (`room_id`) WHERE `role = 'OWNER'` (OPEN-8).
@@ -223,8 +223,10 @@ edit:   UPDATE rooms SET ..., max_participants = :new WHERE id = ? AND (:new <= 
 - Invitation accept and DM accept: in one transaction, the guarded `PENDING -> ACCEPTED` update, the seat
   reservation and the member insert; any failure rolls back, so the request stays `PENDING` (AC-009-2 scenario
   "Seat reservation fails" keeps its observable result).
-- Owner leave (AC-009-24): in one transaction, lock the room's member rows (`SELECT ... FOR UPDATE`), pick the
-  earliest `joined_at` ADMIN, else the earliest MEMBER (tie-break `user_id`), delete the leaving owner's row first,
+- Owner leave (AC-009-24): in one transaction, lock the **room row** first (`SELECT ... FROM rooms WHERE id = ? FOR UPDATE`),
+  then read the members. Locking member rows would not block a concurrent join's insert; the room row does, because
+  the join's seat `UPDATE` and the message `seq` allocation take the same row, so every membership change in a room
+  runs one at a time. Then pick the earliest `joined_at` ADMIN, else the earliest MEMBER (tie-break `user_id`), delete the leaving owner's row first,
   then promote (this order keeps `room_members_one_owner_uk` satisfied), and release the seat. A sole member
   deletes the room. The 5-retry loop and the revert step go away.
 
@@ -239,7 +241,9 @@ Messages of deleted rooms are kept. Inactive rooms are invisible to every read a
 In one transaction:
 1. allocate `seq`: `UPDATE rooms SET last_message_seq = last_message_seq + 1 WHERE id = ? RETURNING last_message_seq`
    (OPEN-2; this row lock serializes sends within one room until commit);
-2. insert the message (`ON CONFLICT` on the client id; a duplicate returns the stored row and stops here);
+2. with the room row locked, look up the client id; if a row exists, roll back (no `seq` is used) and return the
+   stored row. The insert keeps `ON CONFLICT` on the client id as a backstop. Any other rollback can still leave a
+   gap in `seq`; gaps are allowed, because the cursor needs order, not contiguous numbers;
 3. for non-SYSTEM messages, set `last_activity_at` and `last_message_id` on the room (OPEN-1); SYSTEM messages never
    touch them (AC-008-7);
 4. clear `hidden_at` on member rows hidden before this message (AC-009-21).
@@ -371,12 +375,14 @@ Unchanged; listed here because services rely on it.
   itself comes from the server (`seq` under OPEN-2 (b)).
 
 **OPEN-7: `LocalDateTime` fields in responses.**
-- Question: `ChatRoom.createdAt`, `lastActivity`, `deletedAt` and `Participant.joinedAt` are `LocalDateTime` today
-  and serialize without a zone. With `timestamptz` and `Instant` they serialize as ISO-8601 UTC with `Z`.
-- Options: (a) switch the response fields to `Instant` (format gains `Z`); (b) keep `LocalDateTime` in the DTOs,
-  converted at UTC.
-- Recommendation: (a), per AGENTS.md section 4. Check the frontend parsers of those fields in the same ticket; the
-  field names do not change.
+- Question: `ChatRoomResponse.createdAt` and `ChatRoomResponse.updatedAt` are `LocalDateTime` today and serialize
+  without a zone (for example `2026-12-03T10:54:23.208`). With `timestamptz` and `Instant` they would serialize as
+  ISO-8601 UTC with `Z`. (`Participant.joinedAt` is not in any response.)
+- Options: (a) switch the two response fields to `Instant` (the wire format gains `Z`); (b) keep `LocalDateTime` in
+  the DTO, converted from the stored `Instant` at UTC.
+- Recommendation: (b) for the migration, because the plan requires REST and STOMP contracts to stay unchanged for
+  the client. (a) follows AGENTS.md section 4 but is a contract change: it needs an explicit owner exception, a check
+  of the frontend parsers, and its own change. No `openspec/specs` requirement names these fields' format.
 
 **OPEN-8: one owner per room in the schema.**
 - Question: enforce "exactly one OWNER row per room" with `room_members_one_owner_uk`?
@@ -392,6 +398,16 @@ Unchanged; listed here because services rely on it.
 - Recommendation: (a). Mute (AC-009-27) is v1 and can add its column with its own migration. The
   `membership-consent-safety` purpose text names `participants.isMuted`; update it in the same change (purpose text,
   not a requirement).
+
+**OPEN-10: keys of the join tables.**
+- Question: do `room_members`, `user_blocks` and `message_reactions` keep a surrogate `id`, or use composite keys?
+- Options: (a) composite PKs (`room_id, user_id`), (`blocker_id, blocked_id`), (`message_id, user_id`) and drop the
+  Mongo `_id` (DDL default); (b) a uuid `id` PK plus a UNIQUE constraint on the natural pair (the plan allowed
+  "PK or unique").
+- Recommendation: (a). No API exposes these ids: members are addressed by `userId`
+  (`/rooms/{roomId}/members/{userId}`), blocks by `/users/{userId}/block`, reactions by message and caller. The
+  natural key is the `ON CONFLICT` target, and there is no second index to maintain. (b) only helps if a future API
+  needs to address one row by its own id.
 
 ## 5. Mapping from Mongo collections
 | Mongo collection | Table | Field changes |
@@ -409,7 +425,7 @@ No data is copied: production starts empty (owner decision 2026-11-05). Atlas is
 rollback window.
 
 ## 6. V1 DDL (draft)
-Draft for `V1__baseline.sql`. It follows the recommendation of OPEN-1 to OPEN-9 and changes if the owner picks
+Draft for `V1__baseline.sql`. It follows the recommendation of OPEN-1 to OPEN-10 and changes if the owner picks
 otherwise. It applied cleanly to a throwaway `postgres:18` (18.7) container on 2026-12-03, and
 `rooms_member_count_ck` rejected an over-capacity row. The foundation ticket adds a schema IT that migrates it
 and checks that each constraint rejects a bad row.
