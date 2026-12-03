@@ -11,7 +11,7 @@
 
 - [x] 2.1 Set `<java.version><N></java.version>` in `backend/pom.xml`. Verify: `./mvnw -B verify` passes on JDK `<N>`, with the JaCoCo 80% service gate.
 - [x] 2.2 Change the three `temurin-17` images in `backend/Dockerfile` to `<N>`. Verify: `docker build -t chatmee-backend:jdk<N> backend` succeeds.
-- [ ] 2.3 Set `java-version: '<N>'` (and the step name) in `.github/workflows/backend-ci.yml` and `.github/workflows/e2e-ci.yml`. Verify: both workflows pass on the PR.
+- [x] 2.3 Set `java-version: '<N>'` (and the step name) in `.github/workflows/backend-ci.yml` and `.github/workflows/e2e-ci.yml`. Verify: both workflows pass on the PR.
 
 ## 3. Prove behaviour is unchanged
 
