@@ -9,14 +9,14 @@
 
 ## 2. Raise the Java level
 
-- [ ] 2.1 Set `<java.version><N></java.version>` in `backend/pom.xml`. Verify: `./mvnw -B verify` passes on JDK `<N>`, with the JaCoCo 80% service gate.
+- [x] 2.1 Set `<java.version><N></java.version>` in `backend/pom.xml`. Verify: `./mvnw -B verify` passes on JDK `<N>`, with the JaCoCo 80% service gate.
 - [x] 2.2 Change the three `temurin-17` images in `backend/Dockerfile` to `<N>`. Verify: `docker build -t chatmee-backend:jdk<N> backend` succeeds.
 - [ ] 2.3 Set `java-version: '<N>'` (and the step name) in `.github/workflows/backend-ci.yml` and `.github/workflows/e2e-ci.yml`. Verify: both workflows pass on the PR.
 
 ## 3. Prove behaviour is unchanged
 
 - [x] 3.1 Run the built image locally against the compose Mongo and Redis and check `/actuator/health`. Verify: health returns `UP`.
-- [ ] 3.2 Run the full E2E suite (`npm run test:e2e` in `frontend/`). Verify: the same pass count as on develop before the change (34/36 baseline).
+- [x] 3.2 Run the full E2E suite (`npm run test:e2e` in `frontend/`). Verify: the same pass count as on develop before the change (34/36 baseline).
 
 ## 4. Re-baseline performance
 
