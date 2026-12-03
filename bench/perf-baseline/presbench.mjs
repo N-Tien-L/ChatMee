@@ -4,6 +4,7 @@
 // Correctness oracle: each user reconnects within the 10 s grace window, so a user must produce exactly ONE
 // online=true event (first connect) and exactly ONE online=false event (after the final disconnect + grace).
 import { login, api, wsToken, Stomp, hex8, sleep, now, summarize, pool, csvAppend } from './lib.mjs';
+import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const mode = arg('mode', 'storm'), U = +arg('users', 50), duration = +arg('duration', 30);
@@ -84,7 +85,7 @@ if (mode === 'storm') {
       if (!s) { await sleep(gap); continue; }
       await sleep(hold);
       if (now() >= endAt) break;
-      s.disconnect(); ops++; s = null; await sleep(gap);
+      finalDisconnectAt.set(u.id, now()); s.disconnect(); ops++; s = null; await sleep(gap);
     }
     if (s) { finalDisconnectAt.set(u.id, now()); s.disconnect(); ops++; }
   }));
@@ -116,7 +117,7 @@ const row = {
   salt, startEpochMs: Date.now() - (now() - phaseStart), endEpochMs: Date.now() - (now() - phaseEnd),
 };
 const f = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(2)) : v);
-await csvAppend(outDir + 'presence.csv', Object.keys(row).join(','), Object.values(row).map(f).join(','));
+await csvAppend(path.join(outDir, 'presence.csv'), Object.keys(row).join(','), Object.values(row).map(f).join(','));
 console.log(JSON.stringify(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, f(v)]))));
 console.log('onlineUsersAfterSettle(REST status/len)=', typeof remaining === 'object' ? JSON.stringify(remaining).slice(0, 120) : remaining);
 process.exit(0);
