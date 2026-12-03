@@ -98,8 +98,18 @@ schema owned by **Flyway** SQL migrations. Hot paths use native SQL. The rules b
   clientMessageId test stay as the proof.
 - Isolation stays at the PostgreSQL default, READ COMMITTED. Races are closed by guarded updates, row locks
   (`SELECT ... FOR UPDATE` on the **room row** where a read decides a write, for example owner transfer: locking
-  member rows would not block a concurrent join's insert, while the room row is also taken by the join's seat update) and unique constraints, not by
-  SERIALIZABLE retries.
+  member rows would not block a concurrent join's insert, while the join's FK check takes `FOR KEY SHARE` on the room
+  row, which waits for `FOR UPDATE`) and unique constraints, not by SERIALIZABLE retries.
+- **A lost connection must not hold locks.** A transaction whose client vanished keeps its row locks until
+  PostgreSQL notices, which on a silent network drop can take minutes, and every join or send in that room waits.
+  Starting values, to confirm on Neon and set per role (`ALTER ROLE ... SET`), since a transaction-mode pooler
+  does not keep session settings:
+  - `idle_in_transaction_session_timeout = 30s`: the server ends a transaction that sends nothing;
+  - `lock_timeout = 5s`: a waiting request fails fast instead of hanging;
+  - `statement_timeout = 15s`: a runaway query stops;
+  - client side: pgjdbc `tcpKeepAlive=true`, and Hikari `keepaliveTime` and `maxLifetime` below the pooler's and
+    Neon's idle limits, so a suspended compute does not leave dead connections in the pool.
+  A lock or statement timeout surfaces as a `RuntimeException`, rolls back, and maps to a retryable error.
 
 ### 6. Side effects run after commit
 - STOMP broadcasts, user-queue events and Redis writes that announce a database change are published as Spring
@@ -115,6 +125,15 @@ schema owned by **Flyway** SQL migrations. Hot paths use native SQL. The rules b
   otherwise its write joins a transaction that has already committed and is never flushed.
 - Listeners stay **synchronous** (no `@Async`), so the ordering guarantee of ADR-0008 holds. A listener failure is
   logged and does not undo the committed change.
+- **A commit with an unknown result.** If the connection drops after `COMMIT` is sent and before its reply, the
+  change may be committed while the service sees an error: the caller gets a 5xx and the AFTER_COMMIT listeners do
+  not run, so the event is lost. No database removes this case. It is handled by design:
+  - every write is safe to retry: join retries answer 409 `ALREADY_PARTICIPANT` (the `(room_id, user_id)` key), a
+    resent message is deduplicated by `clientMessageId` (AC-008-13), other inserts use `ON CONFLICT` (§7);
+  - a client that misses an event recovers by refetching state on reconnect or on the next room-list load;
+  - the same recovery covers a crash between commit and publish.
+  If an event must never be lost, the next step is a transactional outbox: the event row is written in the same
+  transaction and a worker publishes it. It is not adopted now; it would need its own ADR.
 
 ### 7. Idempotent inserts use `INSERT ... ON CONFLICT`
 - PostgreSQL marks the whole transaction as aborted after any error, including a unique violation. Catching
@@ -171,6 +190,8 @@ schema owned by **Flyway** SQL migrations. Hot paths use native SQL. The rules b
   - On acceptance: mark ADR-0001 and ADR-0005 `Superseded by ADR-0009` (not done in this draft).
   - Owner picks the UUIDv7 source (OPEN in §3) and the data model's OPEN-1..10.
   - Verify the Boot 4.2 starter names and the `validate` type checks (foundation ticket).
+  - Confirm the §5 timeout values and the Hikari keepalive settings against Neon's pooler (foundation ticket).
+  - Frontend: treat 409 `ALREADY_PARTICIPANT` on a join retry as joined (separate ticket; behaviour already in `chat-rooms`).
   - Write the `migrate-to-postgres` OpenSpec change with the MODIFIED deltas listed at the end of
     `docs/design/data-model.md`.
   - Update `AGENTS.md` (stack, commands), `docs/README.md` and `docs/design/websocket-protocol.md` (instance and
