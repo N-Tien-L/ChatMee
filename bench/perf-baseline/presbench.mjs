@@ -4,17 +4,17 @@
 // Correctness oracle: each user reconnects within the 10 s grace window, so a user must produce exactly ONE
 // online=true event (first connect) and exactly ONE online=false event (after the final disconnect + grace).
 import { login, api, wsToken, Stomp, hex8, sleep, now, summarize, pool, csvAppend } from './lib.mjs';
+import path from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const mode = arg('mode', 'storm'), U = +arg('users', 50), duration = +arg('duration', 30);
 const hold = +arg('hold', 300), gap = +arg('gap', 400), label = arg('label', 'B'), settle = +arg('settle', 32);
-const outDir = new URL('./results/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const outDir = arg('out', new URL('./results/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const salt = hex8(Math.floor(Math.random() * 0xffffffff));
 
 const all = await pool(Array.from({ length: U + 1 }, (_, i) => i), 10, async (i) => {
   const u = await login(salt + hex8(i));
-  const me = await api(u, 'GET', '/api/v1/auth/me');
-  u.id = me.body?.data?.user?.id ?? me.body?.user?.id; u.idx = i; return u;
+  u.id = u.userId; u.idx = i; return u;
 });
 const observer = all[0], users = all.slice(1);
 if (!users.every((u) => u.id)) throw new Error('could not resolve user ids from /api/v1/auth/me');
@@ -85,7 +85,7 @@ if (mode === 'storm') {
       if (!s) { await sleep(gap); continue; }
       await sleep(hold);
       if (now() >= endAt) break;
-      s.disconnect(); ops++; await sleep(gap);
+      finalDisconnectAt.set(u.id, now()); s.disconnect(); ops++; s = null; await sleep(gap);
     }
     if (s) { finalDisconnectAt.set(u.id, now()); s.disconnect(); ops++; }
   }));
@@ -117,7 +117,7 @@ const row = {
   salt, startEpochMs: Date.now() - (now() - phaseStart), endEpochMs: Date.now() - (now() - phaseEnd),
 };
 const f = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(2)) : v);
-await csvAppend(outDir + 'presence.csv', Object.keys(row).join(','), Object.values(row).map(f).join(','));
+await csvAppend(path.join(outDir, 'presence.csv'), Object.keys(row).join(','), Object.values(row).map(f).join(','));
 console.log(JSON.stringify(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, f(v)]))));
 console.log('onlineUsersAfterSettle(REST status/len)=', typeof remaining === 'object' ? JSON.stringify(remaining).slice(0, 120) : remaining);
 process.exit(0);
