@@ -1,0 +1,6 @@
+# Commandstats
+cmdstat_pexpire:calls=455,usec=2676,usec_per_call=5.88,rejected_calls=0,failed_calls=0
+cmdstat_incr:calls=1955,usec=12902,usec_per_call=6.60,rejected_calls=0,failed_calls=0
+cmdstat_getdel:calls=50,usec=199,usec_per_call=3.98,rejected_calls=0,failed_calls=0
+cmdstat_evalsha:calls=106,usec=10192,usec_per_call=96.15,rejected_calls=0,failed_calls=0
+cmdstat_publish:calls=50,usec=134,usec_per_call=2.68,rejected_calls=0,failed_calls=0

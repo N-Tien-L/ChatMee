@@ -1,0 +1,4 @@
+cmdstat_incr:calls=8085,usec=19799,usec_per_call=2.45,rejected_calls=0,failed_calls=0
+cmdstat_evalsha:calls=7789,usec=559087,usec_per_call=71.78,rejected_calls=0,failed_calls=0
+cmdstat_getdel:calls=3890,usec=10499,usec_per_call=2.70,rejected_calls=0,failed_calls=0
+cmdstat_publish:calls=202,usec=355,usec_per_call=1.76,rejected_calls=0,failed_calls=0

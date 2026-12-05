@@ -1,0 +1,2 @@
+label,mode,users,durationS,holdMs,gapMs,connectFail,ops,opsPerSec,stormAllConnectedMs,connectedP50,connectedP95,connectedP99,tokenP50,tokenP95,onlinePropP50,onlinePropP95,onlinePropP99,onlinePropN,usersExactlyOneOnline,usersExactlyOneOffline,dupOnline,dupOffline,missingOnline,missingOffline,offlineDelayP50ms,offlineDelayP95ms,offlineDelayMax,salt,startEpochMs,endEpochMs
+PDENSE-churn-u100,churn,100,30,300,400,0,8117,267.96,,31.06,68.23,85.49,8.47,18.81,7.10,20.36,38.41,100,100,100,0,0,0,0,21213.76,21279.62,21290.36,7234e99a,1793552098365.29,1793552128657.45
