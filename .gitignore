@@ -10,6 +10,7 @@
 /.lab-key.md
 /.smoke-frontend.log
 /debug.log
+/.agent-workflow/
 
 # Environment files; commit only example configuration
 .env*

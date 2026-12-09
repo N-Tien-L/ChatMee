@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-10
+skip_specs: true
+goal: Define the smallest ChatMee workflow that can dispatch one DeepSeek worker
+  without changing AGENTS.md, OpenSpec specs or product behavior.
